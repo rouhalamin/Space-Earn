@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#000000" />
+<title>Space Earn</title>
+
+<!-- TonConnect UI SDK -->
+<script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
+
+<style>
+/* ─── RESET & BASE ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --red:        #ff1a1a;
+  --red-dim:    rgba(255,26,26,.18);
+  --red-glow:   rgba(255,26,26,.55);
+  --red-dark:   #8b0000;
+  --bg:         #060608;
+  --surface:    rgba(255,255,255,.035);
+  --border:     rgba(255,255,255,.07);
+  --text:       #e8e8f0;
+  --text-muted: #6b6b80;
+  --glass:      rgba(255,255,255,.04);
+  --glass-b:    rgba(255,255,255,.08);
+  --energy-col: #ff6b35;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --tab-h: 74px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%; width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+/* ─── SCAN-LINE BACKGROUND ─────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(255,26,26,.07) 0%, transparent 70%),
+    repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,.005) 3px, rgba(255,255,255,.005) 4px);
+}
+
+/* ─── LAYOUT ───────────────────────────────────────────────────────── */
+#app {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* ─── HEADER ───────────────────────────────────────────────────────── */
+#header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 10px;
+  background: linear-gradient(180deg, rgba(6,6,8,1) 0%, transparent 100%);
+}
+
+.logo {
+  font-size: 18px; font-weight: 800; letter-spacing: .04em;
+  color: var(--text);
+}
+.logo span { color: var(--red); text-shadow: 0 0 14px var(--red-glow); }
+
+#wallet-btn {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 20px;
+  background: var(--glass); border: 1px solid var(--border);
+  color: var(--text); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: background .2s, border-color .2s;
+  backdrop-filter: blur(8px);
+}
+#wallet-btn:active { background: var(--red-dim); border-color: var(--red); }
+#wallet-btn .dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #444;
+  transition: background .3s;
+}
+#wallet-btn.connected .dot { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+#wallet-btn.connected { border-color: rgba(34,197,94,.3); }
+
+/* ─── PAGES ────────────────────────────────────────────────────────── */
+.page { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; }
+.page.active { display: flex; }
+
+/* ─── EARN PAGE ────────────────────────────────────────────────────── */
+#page-earn {
+  align-items: center; justify-content: flex-start;
+  padding-top: 60px;
+  padding-bottom: calc(var(--tab-h) + var(--safe-b) + 10px);
+}
+
+/* Score block */
+.score-block {
+  position: relative; z-index: 2;
+  text-align: center; margin-top: 8px; margin-bottom: 6px;
+}
+.score-label { font-size: 11px; letter-spacing: .12em; color: var(--text-muted); text-transform: uppercase; }
+.score-value {
+  font-size: 44px; font-weight: 900; letter-spacing: -.02em;
+  color: var(--text);
+  text-shadow: 0 0 40px rgba(255,26,26,.2);
+  transition: transform .08s;
+}
+.score-value.bump { transform: scale(1.04); }
+.level-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 4px; padding: 4px 12px;
+  border-radius: 20px; border: 1px solid var(--red-dim);
+  background: var(--red-dim); font-size: 12px; font-weight: 700;
+  color: var(--red); letter-spacing: .06em;
+}
+
+/* Planet Button */
+#planet-wrap {
+  position: relative; z-index: 2;
+  width: 210px; height: 210px;
+  margin: 10px 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#planet-btn {
+  width: 190px; height: 190px; border-radius: 50%;
+  border: none; background: none; cursor: pointer;
+  position: relative; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .08s cubic-bezier(.34,1.56,.64,1);
+}
+
+#planet-btn:active { transform: scale(.93); }
+
+#planet-img {
+  width: 100%; height: 100%; border-radius: 50%;
+  object-fit: cover; object-position: center;
+  filter: drop-shadow(0 0 28px var(--red-glow)) drop-shadow(0 0 60px rgba(255,26,26,.25));
+  transition: filter .4s;
+  pointer-events: none;
+}
+
+/* Orbit ring */
+.orbit-ring {
+  position: absolute; inset: -12px; border-radius: 50%;
+  border: 1.5px solid rgba(255,26,26,.18);
+  animation: orbit-spin 12s linear infinite;
+}
+.orbit-ring::after {
+  content: '';
+  position: absolute; top: 50%; left: -5px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red); margin-top: -4px;
+  box-shadow: 0 0 10px var(--red), 0 0 20px var(--red-glow);
+}
+@keyframes orbit-spin { to { transform: rotate(360deg); } }
+
+/* Pulse glow */
+#planet-btn::before {
+  content: '';
+  position: absolute; inset: -30px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,26,26,.12) 0%, transparent 70%);
+  animation: pulse-glow 2.4s ease-in-out infinite;
+}
+@keyframes pulse-glow {
+  0%,100% { opacity: .5; transform: scale(1); }
+  50%      { opacity: 1;  transform: scale(1.08); }
+}
+
+/* Energy bar */
+.energy-row {
+  position: relative; z-index: 2;
+  width: 88%; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  margin-top: 2px;
+}
+.energy-header {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+}
+.energy-label { font-size: 11px; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; }
+.energy-nums { font-size: 12px; font-weight: 700; color: var(--energy-col); }
+.energy-bar-bg {
+  width: 100%; height: 7px; border-radius: 4px;
+  background: rgba(255,255,255,.07); overflow: hidden;
+}
+.energy-bar-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, #ff6b35, #ff1a1a);
+  box-shadow: 0 0 8px rgba(255,107,53,.6);
+  transition: width .3s ease;
+}
+
+/* Click float text */
+.click-float {
+  position: fixed; pointer-events: none; z-index: 9999;
+  font-size: 22px; font-weight: 900;
+  color: var(--red); text-shadow: 0 0 10px var(--red-glow), 0 0 20px var(--red-glow);
+  animation: float-up .75s ease-out forwards;
+  letter-spacing: -.01em;
+}
+@keyframes float-up {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-72px) scale(.7); }
+}
+
+/* ─── GLASS CARD ───────────────────────────────────────────────────── */
+.glass-card {
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: 16px; backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ─── TASKS PAGE ───────────────────────────────────────────────────── */
+#page-tasks {
+  padding: 70px 16px calc(var(--tab-h) + var(--safe-b) + 10px);
+  overflow-y: auto;
+}
+.page-title {
+  font-size: 22px; font-weight: 800; margin-bottom: 4px;
+}
+.page-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+
+.task-list { display: flex; flex-direction: column; gap: 10px; }
+.task-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+}
+.task-icon {
+  width: 42px; height: 42px; border-radius: 12px;
+  background: var(--red-dim); border: 1px solid var(--red-dim);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.task-info { flex: 1; }
+.task-name { font-size: 14px; font-weight: 700; }
+.task-reward { font-size: 12px; color: var(--red); font-weight: 600; margin-top: 2px; }
+.task-action {
+  padding: 7px 14px; border-radius: 20px;
+  background: var(--red-dim); border: 1px solid var(--red);
+  color: var(--red); font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: background .2s;
+  white-space: nowrap;
+}
+.task-action:active { background: var(--red); color: #fff; }
+.task-action.done {
+  background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.3);
+  color: #22c55e; pointer-events: none;
+}
+
+/* ─── WALLET PAGE ──────────────────────────────────────────────────── */
+#page-wallet {
+  padding: 70px 16px calc(var(--tab-h) + var(--safe-b) + 10px);
+  overflow-y: auto;
+}
+.wallet-status {
+  padding: 24px; text-align: center; margin-bottom: 16px;
+}
+.wallet-icon { font-size: 48px; margin-bottom: 12px; }
+.wallet-address {
+  font-size: 12px; color: var(--text-muted); font-family: monospace;
+  word-break: break-all; margin-top: 6px; line-height: 1.6;
+}
+.wallet-address.active { color: var(--red); }
+.btn-primary {
+  display: block; width: 100%; padding: 15px;
+  border-radius: 14px; border: none;
+  background: linear-gradient(135deg, var(--red), #c0392b);
+  color: #fff; font-size: 15px; font-weight: 800;
+  letter-spacing: .03em; cursor: pointer;
+  box-shadow: 0 4px 24px rgba(255,26,26,.35);
+  transition: transform .15s, box-shadow .15s;
+}
+.btn-primary:active { transform: scale(.97); box-shadow: 0 2px 12px rgba(255,26,26,.2); }
+.btn-secondary {
+  display: block; width: 100%; padding: 13px;
+  border-radius: 14px;
+  background: var(--glass); border: 1px solid var(--border);
+  color: var(--text-muted); font-size: 14px; font-weight: 600;
+  cursor: pointer; margin-top: 10px; transition: border-color .2s;
+}
+.btn-secondary:active { border-color: var(--red); color: var(--red); }
+
+.wallet-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.wallet-stat { padding: 16px; text-align: center; border-radius: 14px; }
+.stat-val { font-size: 22px; font-weight: 900; color: var(--text); }
+.stat-lbl { font-size: 11px; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+
+/* ─── REFERRAL PAGE ────────────────────────────────────────────────── */
+#page-referral {
+  padding: 70px 16px calc(var(--tab-h) + var(--safe-b) + 10px);
+  overflow-y: auto;
+}
+.ref-hero { padding: 24px; text-align: center; margin-bottom: 16px; }
+.ref-amount { font-size: 40px; font-weight: 900; color: var(--red); text-shadow: 0 0 20px var(--red-glow); }
+.ref-desc { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+.ref-link-box {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 12px; margin: 16px 0;
+  background: rgba(255,26,26,.06); border: 1px solid var(--red-dim);
+}
+.ref-link-text {
+  flex: 1; font-size: 11px; font-family: monospace;
+  color: var(--text-muted); word-break: break-all; line-height: 1.5;
+}
+.copy-btn {
+  flex-shrink: 0; padding: 6px 12px; border-radius: 8px;
+  background: var(--red-dim); border: 1px solid var(--red);
+  color: var(--red); font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: background .2s;
+}
+.copy-btn:active { background: var(--red); color: #fff; }
+.copy-btn.copied { background: rgba(34,197,94,.15); border-color: rgba(34,197,94,.4); color: #22c55e; }
+
+.ref-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+
+.ref-list-title {
+  font-size: 13px; font-weight: 700; color: var(--text-muted);
+  letter-spacing: .08em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.ref-list { display: flex; flex-direction: column; gap: 8px; }
+.ref-person {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 14px;
+}
+.ref-person-name { font-size: 14px; font-weight: 600; }
+.ref-person-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.ref-person-bonus { font-size: 13px; font-weight: 700; color: var(--red); }
+.ref-empty { text-align: center; color: var(--text-muted); padding: 30px; font-size: 14px; }
+
+/* ─── BOTTOM TABS ──────────────────────────────────────────────────── */
+#tabs {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  height: calc(var(--tab-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  background: rgba(6,6,8,.92);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex; align-items: flex-start; justify-content: space-around;
+}
+
+.tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; height: var(--tab-h);
+  cursor: pointer; position: relative; transition: opacity .2s;
+}
+.tab-icon {
+  font-size: 22px; line-height: 1;
+  transition: transform .25s cubic-bezier(.34,1.56,.64,1), filter .25s;
+}
+.tab-label {
+  font-size: 10px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-muted);
+  transition: color .2s;
+}
+.tab.active .tab-label { color: var(--red); }
+.tab.active .tab-icon { transform: scale(1.15) translateY(-2px); filter: drop-shadow(0 0 6px var(--red-glow)); }
+.tab-pip {
+  position: absolute; bottom: 10px;
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--red); opacity: 0;
+  box-shadow: 0 0 6px var(--red);
+  transition: opacity .2s;
+}
+.tab.active .tab-pip { opacity: 1; }
+
+/* ─── TOAST ────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+  z-index: 9999; padding: 10px 20px; border-radius: 20px;
+  background: rgba(255,26,26,.85); backdrop-filter: blur(10px);
+  border: 1px solid var(--red); color: #fff; font-size: 13px; font-weight: 600;
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+
+/* ─── LOADING SCREEN ───────────────────────────────────────────────── */
+#loading {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg); display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+}
+.loading-planet {
+  width: 90px; height: 90px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff4444, #8b0000, #1a0000);
+  box-shadow: 0 0 40px rgba(255,26,26,.6);
+  animation: loading-pulse 1.2s ease-in-out infinite;
+}
+@keyframes loading-pulse {
+  0%,100% { transform: scale(1); box-shadow: 0 0 40px rgba(255,26,26,.6); }
+  50% { transform: scale(1.07); box-shadow: 0 0 60px rgba(255,26,26,.9); }
+}
+.loading-text { font-size: 15px; color: var(--text-muted); letter-spacing: .1em; }
+
+/* ─── SCROLLBAR ────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="loading-planet"></div>
+  <div class="loading-text">INITIALISING SPACE EARN</div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- App Shell -->
+<div id="app">
+
+  <!-- Header -->
+  <div id="header">
+    <div class="logo">SPACE<span>EARN</span></div>
+    <button id="wallet-btn" onclick="UI.walletButtonClick()">
+      <span class="dot" id="wallet-dot"></span>
+      <span id="wallet-btn-label">Connect Wallet</span>
+    </button>
+  </div>
+
+  <!-- ── EARN PAGE ─────────────────────────────────────── -->
+  <div class="page active" id="page-earn">
+    <div class="score-block">
+      <div class="score-label">Total Score</div>
+      <div class="score-value" id="score-display">0</div>
+      <div class="level-badge" id="level-badge">🌕 Moon</div>
+    </div>
+
+    <div id="planet-wrap">
+      <div class="orbit-ring"></div>
+      <button id="planet-btn" onclick="Tap.onTap(event)">
+        <img id="planet-img" src="moon.png" alt="Planet" draggable="false"
+             onerror="this.style.background='radial-gradient(circle at 35% 35%,#ff4444,#8b0000,#1a0000)'; this.style.borderRadius='50%';" />
+      </button>
+    </div>
+
+    <div class="energy-row">
+      <div class="energy-header">
+        <span class="energy-label">⚡ Energy</span>
+        <span class="energy-nums"><span id="energy-cur">500</span> / 500</span>
+      </div>
+      <div class="energy-bar-bg">
+        <div class="energy-bar-fill" id="energy-bar" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TASKS PAGE ─────────────────────────────────────── -->
+  <div class="page" id="page-tasks">
+    <div class="page-title">Daily Missions</div>
+    <div class="page-subtitle">Complete tasks to earn bonus $SPACE</div>
+    <div class="task-list" id="task-list">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <!-- ── WALLET PAGE ─────────────────────────────────────── -->
+  <div class="page" id="page-wallet">
+    <div class="page-title">Wallet</div>
+    <div class="page-subtitle">Connect your TON wallet to participate in rewards</div>
+
+    <div class="glass-card wallet-status">
+      <div class="wallet-icon" id="wallet-icon">💳</div>
+      <div id="wallet-status-text" style="font-size:15px;font-weight:700;">No Wallet Connected</div>
+      <div class="wallet-address" id="wallet-address-display"></div>
+    </div>
+
+    <button class="btn-primary" id="wallet-connect-btn" onclick="Wallet.connect()">
+      Connect TON Wallet
+    </button>
+    <button class="btn-secondary" id="wallet-disconnect-btn" onclick="Wallet.disconnect()" style="display:none;">
+      Disconnect Wallet
+    </button>
+
+    <div class="wallet-stats">
+      <div class="glass-card wallet-stat">
+        <div class="stat-val" id="ws-score">0</div>
+        <div class="stat-lbl">Score</div>
+      </div>
+      <div class="glass-card wallet-stat">
+        <div class="stat-val" id="ws-level">Moon</div>
+        <div class="stat-lbl">Planet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REFERRAL PAGE ──────────────────────────────────── -->
+  <div class="page" id="page-referral">
+    <div class="glass-card ref-hero">
+      <div class="ref-amount">+10,000</div>
+      <div style="font-size:14px;font-weight:700;margin-top:4px;">pts per referral</div>
+      <div class="ref-desc">Invite friends to Space Earn and earn bonus points for each one who joins through your link.</div>
+    </div>
+
+    <div class="ref-link-box glass-card">
+      <div class="ref-link-text" id="ref-link-text">Loading…</div>
+      <button class="copy-btn" id="copy-btn" onclick="Referral.copy()">Copy</button>
+    </div>
+
+    <button class="btn-primary" onclick="Referral.share()">🚀 Invite Friends</button>
+
+    <div class="ref-stats">
+      <div class="glass-card wallet-stat">
+        <div class="stat-val" id="ref-total">0</div>
+        <div class="stat-lbl">Referrals</div>
+      </div>
+      <div class="glass-card wallet-stat">
+        <div class="stat-val" id="ref-bonus">0</div>
+        <div class="stat-lbl">Bonus Pts</div>
+      </div>
+    </div>
+
+    <div class="ref-list-title">Your Invites</div>
+    <div class="ref-list" id="ref-list">
+      <div class="ref-empty">No referrals yet.<br>Share your link to start earning!</div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM TABS ─────────────────────────────────────── -->
+  <div id="tabs">
+    <div class="tab active" data-page="earn" onclick="UI.switchTab('earn', this)">
+      <div class="tab-icon">🪐</div>
+      <div class="tab-label">Earn</div>
+      <div class="tab-pip"></div>
+    </div>
+    <div class="tab" data-page="tasks" onclick="UI.switchTab('tasks', this)">
+      <div class="tab-icon">📋</div>
+      <div class="tab-label">Tasks</div>
+      <div class="tab-pip"></div>
+    </div>
+    <div class="tab" data-page="wallet" onclick="UI.switchTab('wallet', this)">
+      <div class="tab-icon">💳</div>
+      <div class="tab-label">Wallet</div>
+      <div class="tab-pip"></div>
+    </div>
+    <div class="tab" data-page="referral" onclick="UI.switchTab('referral', this)">
+      <div class="tab-icon">👥</div>
+      <div class="tab-label">Referral</div>
+      <div class="tab-pip"></div>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONFIGURATION
+═══════════════════════════════════════════════════════════════════════════ */
+const API_BASE = 'https://your-domain.com/api';   // ← change to your server
+const MAX_ENERGY = 500;
+const ENERGY_RECHARGE_MS = 150_000; // 2.5 min
+
+const LEVELS = [
+  { name: 'Moon',       image: 'moon.png',       min: 0 },
+  { name: 'Mars',       image: 'mars.png',        min: 50_000 },
+  { name: 'Jupiter',    image: 'jupiter.png',     min: 200_000 },
+  { name: 'Saturn',     image: 'saturn.png',      min: 500_000 },
+  { name: 'Uranus',     image: 'uranus.png',      min: 1_000_000 },
+  { name: 'Neptune',    image: 'neptune.png',     min: 2_500_000 },
+  { name: 'Pluto',      image: 'pluto.png',       min: 5_000_000 },
+  { name: 'Sun',        image: 'sun.png',         min: 10_000_000 },
+  { name: 'Milky Way',  image: 'milkyway.png',    min: 25_000_000 },
+  { name: 'Black Hole', image: 'blackhole.png',   min: 50_000_000 },
+  { name: 'TON 618',    image: 'ton618.png',      min: 100_000_000 },
+];
+
+const PLANET_EMOJIS = ['🌕','🔴','🟠','🪐','🔵','💙','🌑','☀️','🌌','⚫','🌀'];
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════════════════ */
+const State = {
+  userId: null,
+  initData: '',
+  score: 0,
+  level: 0,
+  energy: MAX_ENERGY,
+  energyLastSync: Date.now(),
+  wallet: null,
+  refLink: '',
+  pendingClicks: 0,
+  flushTimer: null,
+  energyTimer: null,
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════════════════════ */
+function getLevelForScore(score) {
+  let lv = 0;
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (score >= LEVELS[i].min) lv = i;
+  }
+  return lv;
+}
+
+function formatScore(n) {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M';
+  if (n >= 1_000)     return (n / 1_000).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+// Simple HMAC-SHA256 in browser using SubtleCrypto
+async function hmacSha256(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function makeClickSig(userId, clicks, ts, secret) {
+  return await hmacSha256(secret, `${userId}:${clicks}:${ts}`);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   API
+═══════════════════════════════════════════════════════════════════════════ */
+const Api = {
+  async post(path, body) {
+    const r = await fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: State.initData, ...body }),
+    });
+    return r.json();
+  },
+  async get(path) {
+    const r = await fetch(API_BASE + path + `?initData=${encodeURIComponent(State.initData)}`);
+    return r.json();
+  },
+
+  async sync() {
+    const data = await this.post('/sync', {});
+    if (data.error) return;
+    State.score  = data.score;
+    State.level  = data.level;
+    State.energy = data.energy;
+    State.wallet = data.wallet_address || null;
+    State.energyLastSync = Date.now();
+    UI.updateScoreDisplay();
+    UI.updateLevel();
+    UI.updateEnergy();
+    UI.updateWalletUI();
+  },
+
+  async flushClicks(clicks, secret) {
+    const ts  = Math.floor(Date.now() / 1000);
+    const sig = await makeClickSig(State.userId, clicks, ts, secret);
+    const data = await this.post('/clicks', { clicks, ts, sig });
+    if (data.ok) {
+      State.score = data.new_score;
+      State.level = data.new_level;
+      UI.updateScoreDisplay();
+      UI.updateLevel();
+    }
+  },
+
+  async connectWallet(address) {
+    return await this.post('/wallet/connect', { wallet_address: address });
+  },
+
+  async disconnectWallet() {
+    return await this.post('/wallet/disconnect', {});
+  },
+
+  async getReferrals() {
+    return await this.get('/referrals');
+  },
+
+  async getSignSecret() {
+    const r = await fetch(`${API_BASE}/sign_secret?uid=${State.userId}`);
+    return r.json();
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TAP MECHANICS
+═══════════════════════════════════════════════════════════════════════════ */
+const Tap = {
+  secret: null,
+
+  async init() {
+    try {
+      const d = await Api.getSignSecret();
+      this.secret = d.secret;
+    } catch(e) {
+      this.secret = 'space_earn_click_secret_2024'; // fallback dev
+    }
+  },
+
+  async onTap(event) {
+    if (State.energy <= 0) {
+      UI.toast('⚡ No energy! Recharging…');
+      return;
+    }
+
+    // Spawn float text at tap position
+    const x = event.clientX ?? event.touches?.[0]?.clientX ?? window.innerWidth/2;
+    const y = event.clientY ?? event.touches?.[0]?.clientY ?? window.innerHeight/2;
+    UI.spawnFloat(x, y);
+
+    // Update local state instantly
+    State.score++;
+    State.energy--;
+    State.pendingClicks++;
+    UI.updateScoreDisplay(true);
+    UI.updateEnergy();
+
+    // Schedule batch flush (100ms debounce)
+    clearTimeout(State.flushTimer);
+    State.flushTimer = setTimeout(() => this.flush(), 300);
+  },
+
+  async flush() {
+    if (!State.pendingClicks || !this.secret) return;
+    const clicks = State.pendingClicks;
+    State.pendingClicks = 0;
+    try {
+      await Api.flushClicks(clicks, this.secret);
+    } catch(e) {
+      console.warn('Click flush failed, will retry', e);
+      State.pendingClicks += clicks; // re-queue
+    }
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UI
+═══════════════════════════════════════════════════════════════════════════ */
+const UI = {
+  currentTab: 'earn',
+
+  switchTab(tabId, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`page-${tabId}`).classList.add('active');
+    el.classList.add('active');
+    this.currentTab = tabId;
+    if (tabId === 'referral') Referral.load();
+    if (tabId === 'wallet')   this.updateWalletUI();
+  },
+
+  updateScoreDisplay(bump = false) {
+    const el = document.getElementById('score-display');
+    el.textContent = formatScore(State.score);
+    if (bump) {
+      el.classList.remove('bump');
+      void el.offsetWidth; // reflow
+      el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 100);
+    }
+    document.getElementById('ws-score').textContent = formatScore(State.score);
+  },
+
+  updateLevel() {
+    const newLevel = getLevelForScore(State.score);
+    if (newLevel !== State.level || true) {
+      const lv = LEVELS[newLevel];
+      document.getElementById('level-badge').textContent = PLANET_EMOJIS[newLevel] + ' ' + lv.name;
+      document.getElementById('planet-img').src = lv.image;
+      document.getElementById('ws-level').textContent = lv.name;
+      if (newLevel > State.level) {
+        UI.toast(`🎉 Level up! ${lv.name}`);
+        State.level = newLevel;
+      }
+    }
+  },
+
+  updateEnergy() {
+    const pct = (State.energy / MAX_ENERGY) * 100;
+    document.getElementById('energy-bar').style.width = pct + '%';
+    document.getElementById('energy-cur').textContent = State.energy;
+  },
+
+  updateWalletUI() {
+    const connected = !!State.wallet;
+    const dot  = document.getElementById('wallet-dot');
+    const wBtn = document.getElementById('wallet-btn');
+    const label = document.getElementById('wallet-btn-label');
+    const icon = document.getElementById('wallet-icon');
+    const statusText = document.getElementById('wallet-status-text');
+    const addrDisplay = document.getElementById('wallet-address-display');
+    const connectBtn = document.getElementById('wallet-connect-btn');
+    const disconnectBtn = document.getElementById('wallet-disconnect-btn');
+
+    if (connected) {
+      wBtn.classList.add('connected');
+      const short = State.wallet.slice(0, 6) + '…' + State.wallet.slice(-4);
+      label.textContent = short;
+      icon.textContent = '✅';
+      statusText.textContent = 'Wallet Connected';
+      addrDisplay.textContent = State.wallet;
+      addrDisplay.classList.add('active');
+      connectBtn.style.display = 'none';
+      disconnectBtn.style.display = 'block';
+    } else {
+      wBtn.classList.remove('connected');
+      label.textContent = 'Connect Wallet';
+      icon.textContent = '💳';
+      statusText.textContent = 'No Wallet Connected';
+      addrDisplay.textContent = '';
+      addrDisplay.classList.remove('active');
+      connectBtn.style.display = 'block';
+      disconnectBtn.style.display = 'none';
+    }
+  },
+
+  walletButtonClick() {
+    UI.switchTab('wallet', document.querySelector('[data-page="wallet"]'));
+  },
+
+  spawnFloat(x, y) {
+    const el = document.createElement('div');
+    el.className = 'click-float';
+    el.textContent = '+S';
+    el.style.left = (x - 14) + 'px';
+    el.style.top  = (y - 20) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  },
+
+  toast(msg, duration = 2000) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), duration);
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ENERGY RECHARGER
+═══════════════════════════════════════════════════════════════════════════ */
+function startEnergyRecharge() {
+  setInterval(() => {
+    if (State.energy < MAX_ENERGY) {
+      const elapsed = Date.now() - State.energyLastSync;
+      const gained  = Math.floor((elapsed / ENERGY_RECHARGE_MS) * MAX_ENERGY);
+      State.energy  = Math.min(MAX_ENERGY, State.energy + gained);
+      State.energyLastSync = Date.now();
+      UI.updateEnergy();
+    }
+  }, 1000);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   WALLET (TonConnect)
+═══════════════════════════════════════════════════════════════════════════ */
+const Wallet = {
+  tc: null,
+
+  init() {
+    try {
+      this.tc = new TON_CONNECT_UI.TonConnectUI({
+        manifestUrl: `${location.origin}/tonconnect-manifest.json`,
+      });
+
+      this.tc.onStatusChange(async (wallet) => {
+        if (wallet) {
+          const addr = wallet.account.address;
+          State.wallet = addr;
+          UI.updateWalletUI();
+          UI.toast('✅ Wallet connected!');
+          await Api.connectWallet(addr);
+        } else {
+          State.wallet = null;
+          UI.updateWalletUI();
+        }
+      });
+    } catch(e) {
+      console.warn('TonConnect init failed:', e);
+    }
+  },
+
+  async connect() {
+    if (!this.tc) {
+      UI.toast('⚠️ TonConnect not available');
+      return;
+    }
+    try {
+      await this.tc.openModal();
+    } catch(e) {
+      UI.toast('Connection cancelled');
+    }
+  },
+
+  async disconnect() {
+    if (this.tc) await this.tc.disconnect();
+    State.wallet = null;
+    await Api.disconnectWallet();
+    UI.updateWalletUI();
+    UI.toast('Wallet disconnected');
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   REFERRAL
+═══════════════════════════════════════════════════════════════════════════ */
+const Referral = {
+  async load() {
+    try {
+      const data = await Api.getReferrals();
+      State.refLink = data.ref_link || '';
+      document.getElementById('ref-link-text').textContent = State.refLink;
+      document.getElementById('ref-total').textContent  = data.total || 0;
+      document.getElementById('ref-bonus').textContent  = formatScore(data.bonus_earned || 0);
+
+      const list = document.getElementById('ref-list');
+      if (!data.referrals || data.referrals.length === 0) {
+        list.innerHTML = '<div class="ref-empty">No referrals yet.<br>Share your link to start earning!</div>';
+        return;
+      }
+      list.innerHTML = data.referrals.map(r => `
+        <div class="ref-person glass-card">
+          <div>
+            <div class="ref-person-name">👤 ${r.name}</div>
+            <div class="ref-person-date">${r.date}</div>
+          </div>
+          <div class="ref-person-bonus">+${formatScore(r.bonus)}</div>
+        </div>
+      `).join('');
+    } catch(e) {
+      console.warn('Referral load failed', e);
+    }
+  },
+
+  async copy() {
+    const link = State.refLink;
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      // fallback
+      const ta = document.createElement('textarea');
+      ta.value = link; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy');
+      ta.remove();
+    }
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+    UI.toast('🔗 Link copied!');
+  },
+
+  share() {
+    const link = State.refLink;
+    if (!link) { UI.toast('Loading link…'); return; }
+    const text = `Join me on Space Earn and tap your way to the stars! 🚀\n${link}`;
+    if (window.Telegram?.WebApp) {
+      window.Telegram.WebApp.openTelegramLink(
+        `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Join Space Earn! 🚀 Tap to earn $SPACE coins!')}`
+      );
+    } else {
+      navigator.share?.({ title: 'Space Earn', text, url: link }) ?? this.copy();
+    }
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TASKS
+═══════════════════════════════════════════════════════════════════════════ */
+const TASKS = [
+  { id: 't1', icon: '📢', name: 'Join Telegram Channel', reward: 5000, action: 'Join', url: 'https://t.me/spaceearnchannel' },
+  { id: 't2', icon: '🐦', name: 'Follow on Twitter / X', reward: 3000, action: 'Follow', url: 'https://twitter.com/spaceearncoin' },
+  { id: 't3', icon: '👥', name: 'Invite 1 Friend', reward: 10000, action: 'Invite', url: null },
+  { id: 't4', icon: '💳', name: 'Connect TON Wallet', reward: 2000, action: 'Connect', url: null },
+  { id: 't5', icon: '🌐', name: 'Visit Website', reward: 1000, action: 'Visit', url: 'https://spaceearn.io' },
+];
+
+function initTasks() {
+  const completed = JSON.parse(localStorage.getItem('se_tasks') || '{}');
+  const list = document.getElementById('task-list');
+  list.innerHTML = TASKS.map(t => `
+    <div class="task-item glass-card" id="task-${t.id}">
+      <div class="task-icon">${t.icon}</div>
+      <div class="task-info">
+        <div class="task-name">${t.name}</div>
+        <div class="task-reward">+${t.reward.toLocaleString()} pts</div>
+      </div>
+      <button class="task-action ${completed[t.id] ? 'done' : ''}"
+              onclick="doTask('${t.id}', ${t.reward}, '${t.url || ''}')">
+        ${completed[t.id] ? '✓ Done' : t.action}
+      </button>
+    </div>
+  `).join('');
+}
+
+function doTask(id, reward, url) {
+  const completed = JSON.parse(localStorage.getItem('se_tasks') || '{}');
+  if (completed[id]) return;
+
+  if (url) {
+    window.Telegram?.WebApp?.openLink(url) ?? window.open(url, '_blank');
+  } else if (id === 't3') {
+    UI.switchTab('referral', document.querySelector('[data-page="referral"]'));
+    return;
+  } else if (id === 't4') {
+    UI.switchTab('wallet', document.querySelector('[data-page="wallet"]'));
+    return;
+  }
+
+  // Mark complete after 3s (user had time to visit)
+  setTimeout(() => {
+    completed[id] = true;
+    localStorage.setItem('se_tasks', JSON.stringify(completed));
+    State.score += reward;
+    UI.updateScoreDisplay();
+    UI.updateLevel();
+    UI.toast(`🎉 +${reward.toLocaleString()} pts earned!`);
+    initTasks();
+    // In production: also call Api.post('/task/complete', { task_id: id })
+  }, 3000);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════════════════════════════ */
+async function boot() {
+  // Get Telegram initData
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    State.initData = tg.initData || '';
+    State.userId   = tg.initDataUnsafe?.user?.id || null;
+  }
+
+  // Fallback for dev/browser testing
+  if (!State.userId) {
+    const params = new URLSearchParams(location.search);
+    State.userId = parseInt(params.get('uid') || '12345');
+    State.initData = `user=%7B%22id%22%3A${State.userId}%7D`;
+  }
+
+  // Sync with backend
+  try {
+    await Api.sync();
+  } catch(e) {
+    console.warn('Backend sync failed, running in offline mode:', e);
+    // offline demo values already in State
+  }
+
+  // Init subsystems
+  await Tap.init();
+  Wallet.init();
+  initTasks();
+  startEnergyRecharge();
+
+  // Hide loading screen
+  const loading = document.getElementById('loading');
+  loading.style.transition = 'opacity .4s';
+  loading.style.opacity    = '0';
+  setTimeout(() => loading.remove(), 450);
+}
+
+window.addEventListener('load', boot);
+
+// Flush any pending clicks when app goes to background
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && State.pendingClicks > 0) Tap.flush();
+});
+</script>
+</body>
+</html>
